@@ -20,7 +20,19 @@
       "failed": "Échec",
       "unknown": "Erreur inconnue",
       "cancelled": "Authentification annulée.",
-      "error": "Erreur"
+      "error": "Erreur",
+      "btnOtherDevice": "Utiliser un autre appareil (code QR)",
+      "qrScan": "Scannez ce code avec un téléphone qui contient votre passkey.",
+      "qrWaiting": "En attente d'approbation sur l'autre appareil...",
+      "qrExpired": "Ce code QR a expiré. Générez-en un nouveau pour réessayer.",
+      "approveTitle": "Approuver une connexion",
+      "approveSubtitle": "Un autre appareil demande à se connecter à Home Assistant avec votre compte.",
+      "approveDevice": "Appareil",
+      "approveAddress": "Adresse IP",
+      "approveWarning": "N'approuvez que si vous avez lancé cette connexion vous-même, sur un appareil devant vous. Approuver connecte cet appareil à votre compte.",
+      "btnApprove": "Approuver avec ma passkey",
+      "approved": "✓ Connexion approuvée. Vous pouvez fermer cette page.",
+      "deviceExpired": "Cette demande de connexion a expiré ou a déjà été utilisée. Recommencez sur l'autre appareil."
     },
     "login": {
       "signing_in": "Connexion en cours…",

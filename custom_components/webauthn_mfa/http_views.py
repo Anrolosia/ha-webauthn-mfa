@@ -7,9 +7,11 @@ import logging
 import os
 import secrets
 from typing import Any
+from urllib.parse import urlencode
 
 from aiohttp.web import Request, Response, json_response
 from aiohttp.web import Response as AiohttpResponse
+import segno
 import webauthn
 from webauthn.helpers import options_to_json
 from webauthn.helpers.base64url_to_bytes import base64url_to_bytes
@@ -33,7 +35,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import PROVIDER_TYPE
 from .frontend_translations import async_get_strings, async_resolve_language, js_literal
-from .provider import WebAuthnAuthProvider
+from .provider import DeviceLogin, WebAuthnAuthProvider, WebAuthnLoginFlow
 from .store import WebAuthnStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,9 +50,12 @@ class WebAuthnAuthenticateView(HomeAssistantView):
     """Serve the passkey authentication HTML page.
 
     ``GET /api/webauthn_mfa/authenticate?flow_id=<id>&return_url=<url>&lang=<xx>``
+    ``GET /api/webauthn_mfa/authenticate?device_code=<code>``
 
     This page is opened automatically by the injected login script when the
-    user selects *Passkey / Security Key* on the HA login form. Strings are
+    user selects *Passkey / Security Key* on the HA login form. Opened with a
+    ``device_code`` (from a QR code), it approves another device's sign-in
+    instead, and shows which device is asking. Strings are
     resolved server side, because the page runs before authentication and
     cannot reach the Home Assistant translation websocket.
     """
@@ -59,8 +64,9 @@ class WebAuthnAuthenticateView(HomeAssistantView):
     name = "api:webauthn_mfa:authenticate"
     requires_auth = False
 
-    def __init__(self, rp_id: str) -> None:
+    def __init__(self, provider: WebAuthnAuthProvider, rp_id: str) -> None:
         """Initialise view."""
+        self._provider = provider
         self._rp_id = rp_id
         self._html_path = os.path.join(
             os.path.dirname(__file__), "www", "authenticate.html"
@@ -71,6 +77,20 @@ class WebAuthnAuthenticateView(HomeAssistantView):
         flow_id = request.rel_url.query.get("flow_id", "")
         return_url = request.rel_url.query.get("return_url", "")
         requested_lang = request.rel_url.query.get("lang", "")
+        device_code = request.rel_url.query.get("device_code", "")
+
+        # Who is asking, for the approving device to check. None when the
+        # code is unknown, expired or already used.
+        device: dict[str, Any] | None = None
+        if device_code:
+            found = self._provider.async_get_device_login(device_code)
+            if found is not None:
+                login = found[1]
+                device = {
+                    "code": login.code,
+                    "remote": login.remote,
+                    "user_agent": login.user_agent,
+                }
 
         hass: HomeAssistant = request.app["hass"]
 
@@ -86,8 +106,15 @@ class WebAuthnAuthenticateView(HomeAssistantView):
         html = html.replace("{{LANG}}", js_literal(language))
         html = html.replace("{{FLOW_ID}}", js_literal(flow_id))
         html = html.replace("{{RETURN_URL}}", js_literal(return_url))
+        html = html.replace("{{DEVICE_MODE}}", js_literal(bool(device_code)))
+        html = html.replace("{{DEVICE}}", js_literal(device))
 
-        return AiohttpResponse(text=html, content_type="text/html")
+        # The URL carries a device code: keep it out of Referer headers.
+        return AiohttpResponse(
+            text=html,
+            content_type="text/html",
+            headers={"Referrer-Policy": "no-referrer"},
+        )
 
 
 class WebAuthnChallengeView(HomeAssistantView):
@@ -116,13 +143,23 @@ class WebAuthnChallengeView(HomeAssistantView):
         """Return a fresh authentication options JSON for the browser."""
         body = await request.json()
         flow_id: str = body.get("flow_id", "").strip()
+        device_code: str = body.get("device_code", "").strip()
 
-        if not flow_id:
+        # The challenge is kept on the device login when approving another
+        # device, so it cannot be redeemed as a passkey login on this flow.
+        target: WebAuthnLoginFlow | DeviceLogin
+        if device_code:
+            found = self._provider.async_get_device_login(device_code)
+            if found is None:
+                return self.json({"error": "device_expired"}, status_code=400)
+            target = found[1]
+        elif flow_id:
+            flow = self._provider.async_get_login_flow(flow_id)
+            if flow is None:
+                return self.json({"error": "unknown_flow"}, status_code=400)
+            target = flow
+        else:
             return self.json({"error": "flow_id required"}, status_code=400)
-
-        flow = self._provider.async_get_login_flow(flow_id)
-        if flow is None:
-            return self.json({"error": "unknown_flow"}, status_code=400)
 
         hass: HomeAssistant = request.app["hass"]
 
@@ -146,7 +183,7 @@ class WebAuthnChallengeView(HomeAssistantView):
             )
 
         challenge = secrets.token_bytes(32)
-        flow.challenge = challenge
+        target.challenge = challenge
 
         options = webauthn.generate_authentication_options(
             rp_id=self._rp_id,
@@ -190,19 +227,29 @@ class WebAuthnVerifyView(HomeAssistantView):
         """Verify the assertion and issue a short-lived login token."""
         body = await request.json()
         flow_id: str = body.get("flow_id", "").strip()
+        device_code: str = body.get("device_code", "").strip()
         assertion: dict[str, Any] | None = body.get("response")
 
-        if not flow_id or not assertion:
+        if not (flow_id or device_code) or not assertion:
             return self.json(
                 {"error": "flow_id and response required"}, status_code=400
             )
 
-        flow = self._provider.async_get_login_flow(flow_id)
-        if flow is None:
-            return self.json({"error": "unknown_flow"}, status_code=400)
+        device_login: DeviceLogin | None = None
+        if device_code:
+            found = self._provider.async_get_device_login(device_code)
+            if found is None:
+                return self.json({"error": "device_expired"}, status_code=400)
+            flow, device_login = found
+            target: WebAuthnLoginFlow | DeviceLogin = device_login
+        else:
+            flow = self._provider.async_get_login_flow(flow_id)
+            if flow is None:
+                return self.json({"error": "unknown_flow"}, status_code=400)
+            target = flow
 
         # Single use: a failed attempt needs a fresh challenge.
-        challenge, flow.challenge = flow.challenge, None
+        challenge, target.challenge = target.challenge, None
         if challenge is None:
             return self.json({"error": "challenge_expired"}, status_code=400)
 
@@ -269,6 +316,21 @@ class WebAuthnVerifyView(HomeAssistantView):
         user = await self._hass.auth.async_get_user(user_id)
         username = user.name if user else user_id
 
+        if device_login is not None:
+            # The token goes to the device that asked, never to this one.
+            if not self._provider.async_approve_device_login(
+                flow, device_login, user_id, username
+            ):
+                return self.json({"error": "device_expired"}, status_code=400)
+            _LOGGER.info(
+                "WebAuthn: device login approved by user_id=%s (%s) from %s for %s",
+                user_id,
+                username,
+                request.remote,
+                device_login.remote,
+            )
+            return self.json({"success": True})
+
         # Issue a single-use token consumed by WebAuthnLoginFlow.
         token = flow.async_set_verified(user_id, username)
 
@@ -276,6 +338,106 @@ class WebAuthnVerifyView(HomeAssistantView):
             "WebAuthn: authentication OK for user_id=%s (%s)", user_id, username
         )
         return self.json({"success": True, "token": token})
+
+
+class WebAuthnDeviceStartView(HomeAssistantView):
+    """Start a sign-in approved from another device.
+
+    ``POST /api/webauthn_mfa/device/start``
+    Body: ``{"flow_id": "<id>", "origin": "<this page's origin>"}``
+
+    For browsers that cannot reach a passkey themselves, like a car's. Returns
+    a QR code for a phone to open, and the secret this device polls with.
+    """
+
+    url = "/api/webauthn_mfa/device/start"
+    name = "api:webauthn_mfa:device_start"
+    requires_auth = False
+
+    def __init__(
+        self, provider: WebAuthnAuthProvider, expected_origin: list[str]
+    ) -> None:
+        """Initialise view."""
+        self._provider = provider
+        self._expected_origin = expected_origin
+
+    async def post(self, request: Request) -> Response:
+        """Create a device login on the flow and return its QR code."""
+        body = await request.json()
+        flow_id: str = body.get("flow_id", "").strip()
+        origin: str = body.get("origin", "").strip()
+
+        flow = self._provider.async_get_login_flow(flow_id)
+        if flow is None:
+            return self.json({"error": "unknown_flow"}, status_code=400)
+
+        # The phone must open a page whose origin its passkey accepts.
+        if origin not in self._expected_origin:
+            return self.json({"error": "invalid_origin"}, status_code=400)
+
+        login = self._provider.async_start_device_login(
+            flow,
+            request.remote or "",
+            request.headers.get("User-Agent", "")[:300],
+        )
+        url = (
+            f"{origin}{WebAuthnAuthenticateView.url}?"
+            f"{urlencode({'device_code': login.code})}"
+        )
+        qr = segno.make(url, error="m").svg_inline(scale=5, light="#fff")
+        return self.json(
+            {
+                "qr": qr,
+                "poll_secret": login.poll_secret,
+                "expires_in": login.expires_in,
+            }
+        )
+
+
+class WebAuthnDevicePollView(HomeAssistantView):
+    """Report whether another device approved this device's sign-in.
+
+    ``POST /api/webauthn_mfa/device/poll``
+    Body: ``{"flow_id": "<id>", "poll_secret": "<secret>"}``
+
+    Answers ``pending``, ``expired``, or ``approved`` with the login token,
+    which is handed out once.
+    """
+
+    url = "/api/webauthn_mfa/device/poll"
+    name = "api:webauthn_mfa:device_poll"
+    requires_auth = False
+
+    def __init__(self, provider: WebAuthnAuthProvider) -> None:
+        """Initialise view."""
+        self._provider = provider
+
+    async def post(self, request: Request) -> Response:
+        """Return the device login status, and its token once approved."""
+        body = await request.json()
+        flow_id: str = body.get("flow_id", "").strip()
+        poll_secret: str = body.get("poll_secret", "")
+
+        flow = self._provider.async_get_login_flow(flow_id)
+        if flow is None:
+            return self.json({"error": "unknown_flow"}, status_code=400)
+
+        login = flow.device_login
+        if login is None or not secrets.compare_digest(
+            poll_secret.encode(), login.poll_secret.encode()
+        ):
+            return self.json({"status": "expired"})
+
+        if login.token is not None:
+            token = login.token
+            self._provider.async_cancel_device_login(flow)
+            return self.json({"status": "approved", "token": token})
+
+        if login.expired:
+            self._provider.async_cancel_device_login(flow)
+            return self.json({"status": "expired"})
+
+        return self.json({"status": "pending", "expires_in": login.expires_in})
 
 
 class WebAuthnRegisterChallengeView(HomeAssistantView):

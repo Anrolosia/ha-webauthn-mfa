@@ -89,6 +89,23 @@
       word-break: break-all; cursor: pointer; user-select: all;
     }
     .token-hint { margin-top: 8px; color: var(--secondary-text-color); font-size: 12px; }
+    .qr-box { display: none; margin-top: 16px; }
+    .qr-box.visible { display: block; }
+    .qr-box svg {
+      display: block; width: 100%; max-width: 240px; height: auto;
+      margin: 0 auto; border-radius: 8px;
+    }
+    .qr-hint { margin-top: 8px; color: var(--secondary-text-color); font-size: 13px; }
+    .device-box {
+      display: none; margin-bottom: 16px; padding: 12px 14px;
+      border: 1px solid var(--divider-color); border-radius: 8px;
+      font-size: 14px; line-height: 1.45; text-align: start;
+      overflow-wrap: anywhere;
+    }
+    .device-box.visible { display: block; }
+    .device-box dt { color: var(--secondary-text-color); font-size: 12px; }
+    .device-box dd { margin: 0 0 8px; }
+    .device-warning { margin: 0; font-weight: 500; }
     .spinner {
       display: inline-block; width: 18px; height: 18px; margin-right: 8px;
       border: 2px solid rgba(255,255,255,.4); border-top-color: currentColor;
@@ -121,12 +138,26 @@
     <h1 id="t-title"></h1>
     <p class="subtitle" id="t-subtitle"></p>
 
-    <label class="remember-label">
+    <div class="device-box" id="device-box">
+      <dl>
+        <dt id="t-device"></dt><dd id="device-agent"></dd>
+        <dt id="t-address"></dt><dd id="device-remote"></dd>
+      </dl>
+      <p class="device-warning" id="t-warning"></p>
+    </div>
+
+    <label class="remember-label" id="remember-row">
       <input type="checkbox" id="remember-me" checked>
       <span id="t-remember"></span>
     </label>
     <button class="btn btn-primary" id="btn-auth" onclick="startAuth()"></button>
+    <button class="btn btn-secondary" onclick="startDeviceLogin()" id="btn-device"></button>
     <button class="btn btn-secondary" onclick="goBack()" id="btn-back"></button>
+
+    <div class="qr-box" id="qr-box">
+      <div id="qr"></div>
+      <div class="qr-hint" id="t-qr-hint"></div>
+    </div>
 
     <div class="token-box" id="token-box">
       <div class="token-label" id="t-token-label"></div>
@@ -150,10 +181,33 @@
     document.getElementById("btn-back").textContent    = T.btnBack;
     document.getElementById("t-token-label").textContent = T.tokenLabel;
     document.getElementById("copy-hint").textContent   = T.copyHint;
+    document.getElementById("btn-device").textContent  = T.btnOtherDevice;
+    document.getElementById("t-qr-hint").textContent   = T.qrScan;
 
     // ── App logic ───────────────────────────────────────────────────────────
     const FLOW_ID    = {{FLOW_ID}};
     const RETURN_URL = {{RETURN_URL}};
+    // Approving another device's sign-in, opened from its QR code. DEVICE is
+    // null when the code is unknown, expired or already used.
+    const DEVICE_MODE = {{DEVICE_MODE}};
+    const DEVICE     = {{DEVICE}};
+
+    if (DEVICE_MODE) {
+      document.getElementById("t-title").textContent    = T.approveTitle;
+      document.getElementById("t-subtitle").textContent = T.approveSubtitle;
+      document.getElementById("btn-auth").textContent   = T.btnApprove;
+      for (const id of ["remember-row", "btn-device", "btn-back"]) {
+        document.getElementById(id).style.display = "none";
+      }
+      if (DEVICE) {
+        document.getElementById("t-device").textContent     = T.approveDevice;
+        document.getElementById("device-agent").textContent = DEVICE.user_agent || T.unknown;
+        document.getElementById("t-address").textContent    = T.approveAddress;
+        document.getElementById("device-remote").textContent = DEVICE.remote || T.unknown;
+        document.getElementById("t-warning").textContent    = T.approveWarning;
+        document.getElementById("device-box").classList.add("visible");
+      }
+    }
 
     function setStatus(msg, type = "info") {
       const el = document.getElementById("status");
@@ -167,6 +221,9 @@
       if (data && data.error === "unknown_flow") {
         return T.flowExpired;
       }
+      if (data && data.error === "device_expired") {
+        return T.deviceExpired;
+      }
       return (data && (data.message || data.error)) || fallback;
     }
 
@@ -175,7 +232,98 @@
       btn.disabled = loading;
       btn.innerHTML = loading
         ? `<span class="spinner"></span>${T.verifying}`
-        : T.btnAuth;
+        : (DEVICE_MODE ? T.btnApprove : T.btnAuth);
+    }
+
+    // Hand a verified token to the login page, which redeems it.
+    function finishLogin(token) {
+      const rememberMe = document.getElementById("remember-me")?.checked ?? true;
+      sessionStorage.setItem("webauthn_pending_token", JSON.stringify({
+        token,
+        flow_id: FLOW_ID,
+        remember_me: rememberMe,
+      }));
+      setTimeout(() => {
+        window.location.href = getSafeReturnUrl("/auth/authorize");
+      }, 300);
+    }
+
+    // ── Sign in from another device (QR code) ──────────────────────────────
+    // Bumped on every start or stop, so a poll still in flight from an earlier
+    // QR code cannot act on the current one.
+    let pollGeneration = 0;
+    let pollTimer = null;
+
+    function stopDeviceLogin() {
+      pollGeneration += 1;
+      clearTimeout(pollTimer);
+      pollTimer = null;
+      document.getElementById("qr-box").classList.remove("visible");
+      document.getElementById("qr").innerHTML = "";
+    }
+
+    async function startDeviceLogin() {
+      stopDeviceLogin();
+      const generation = pollGeneration;
+      const btn = document.getElementById("btn-device");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/webauthn_mfa/device/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ flow_id: FLOW_ID, origin: window.location.origin }),
+        });
+        const data = await res.json();
+        if (generation !== pollGeneration) {
+          return;  // The passkey button was used meanwhile.
+        }
+        if (!res.ok) {
+          setStatus(errorMessage(data, T.serverError), "error");
+          return;
+        }
+        // SVG generated by the server from its own URL, not user input.
+        document.getElementById("qr").innerHTML = data.qr;
+        document.getElementById("qr-box").classList.add("visible");
+        setStatus(T.qrWaiting, "info");
+        pollDeviceLogin(data.poll_secret, generation);
+      } catch (err) {
+        setStatus(`${T.error}: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function pollDeviceLogin(pollSecret, generation) {
+      pollTimer = setTimeout(async () => {
+        let data;
+        try {
+          const res = await fetch("/api/webauthn_mfa/device/poll", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ flow_id: FLOW_ID, poll_secret: pollSecret }),
+          });
+          data = await res.json();
+        } catch (_) {
+          data = null;
+        }
+        if (generation !== pollGeneration) {
+          return;  // Cancelled or restarted meanwhile.
+        }
+        if (data === null || data.status === "pending") {
+          // A network hiccup (common in a car) just means trying again.
+          pollDeviceLogin(pollSecret, generation);
+        } else if (data.status === "approved" && data.token) {
+          stopDeviceLogin();
+          setStatus(T.verified, "success");
+          finishLogin(data.token);
+        } else {
+          stopDeviceLogin();
+          setStatus(
+            data.status === "expired" ? T.qrExpired : errorMessage(data, T.serverError),
+            "error"
+          );
+        }
+      }, 2000);
     }
 
     function getSafeReturnUrl(fallback = "/") {
@@ -220,20 +368,34 @@
       }
     }
 
+    if (DEVICE_MODE && !DEVICE) {
+      setStatus(T.deviceExpired, "error");
+      document.getElementById("btn-auth").style.display = "none";
+    }
+
     async function startAuth() {
       if (!window.PublicKeyCredential) {
         setStatus(T.noSupport, "error");
         return;
       }
 
+      if (DEVICE_MODE && !DEVICE) {
+        setStatus(T.deviceExpired, "error");
+        return;
+      }
+
+      stopDeviceLogin();
       setLoading(true);
       setStatus(T.fetchChallenge, "info");
+
+      // Approving another device verifies against its code, not a flow.
+      const target = DEVICE_MODE ? { device_code: DEVICE.code } : { flow_id: FLOW_ID };
 
       try {
         const challengeRes = await fetch("/api/webauthn_mfa/challenge", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ flow_id: FLOW_ID }),
+          body: JSON.stringify(target),
         });
 
         const options = await challengeRes.json();
@@ -278,29 +440,23 @@
         const verifyRes = await fetch("/api/webauthn_mfa/verify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ flow_id: FLOW_ID, username, response: assertion }),
+          body: JSON.stringify({ ...target, username, response: assertion }),
         });
 
         const verifyData = await verifyRes.json();
 
-        if (verifyData.success && verifyData.token) {
+        if (DEVICE_MODE && verifyData.success) {
+          setStatus(T.approved, "success");
+          setLoading(false);
+          document.getElementById("btn-auth").style.display = "none";
+        } else if (verifyData.success && verifyData.token) {
           setStatus(T.verified, "success");
           setLoading(false);
-
-          const rememberMe = document.getElementById("remember-me")?.checked ?? true;
-          sessionStorage.setItem("webauthn_pending_token", JSON.stringify({
-            token: verifyData.token,
-            flow_id: FLOW_ID,
-            remember_me: rememberMe,
-          }));
-
-          setTimeout(() => {
-            window.location.href = getSafeReturnUrl("/auth/authorize");
-          }, 300);
+          finishLogin(verifyData.token);
         } else {
           setStatus(
-            verifyData.error === "unknown_flow"
-              ? T.flowExpired
+            ["unknown_flow", "device_expired"].includes(verifyData.error)
+              ? errorMessage(verifyData)
               : `${T.failed}: ${verifyData.error || T.unknown}`,
             "error"
           );

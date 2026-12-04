@@ -20,7 +20,19 @@
       "failed": "Failed",
       "unknown": "Unknown error",
       "cancelled": "Authentication cancelled.",
-      "error": "Error"
+      "error": "Error",
+      "btnOtherDevice": "Use another device (QR code)",
+      "qrScan": "Scan this code with a phone that holds your passkey.",
+      "qrWaiting": "Waiting for approval on the other device...",
+      "qrExpired": "This QR code has expired. Generate a new one to try again.",
+      "approveTitle": "Approve a sign-in",
+      "approveSubtitle": "Another device is asking to sign in to Home Assistant with your account.",
+      "approveDevice": "Device",
+      "approveAddress": "IP address",
+      "approveWarning": "Only approve if you started this sign-in yourself, on a device in front of you. Approving signs that device in as you.",
+      "btnApprove": "Approve with my passkey",
+      "approved": "✓ Sign-in approved. You can close this page.",
+      "deviceExpired": "This sign-in request has expired or was already used. Start again on the other device."
     },
     "login": {
       "signing_in": "Signing in…",

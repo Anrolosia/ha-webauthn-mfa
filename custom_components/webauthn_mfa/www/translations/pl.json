@@ -20,7 +20,19 @@
       "failed": "Niepowodzenie",
       "unknown": "Nieznany błąd",
       "cancelled": "Uwierzytelnianie anulowane.",
-      "error": "Błąd"
+      "error": "Błąd",
+      "btnOtherDevice": "Użyj innego urządzenia (kod QR)",
+      "qrScan": "Zeskanuj ten kod telefonem, na którym masz swój klucz dostępu.",
+      "qrWaiting": "Oczekiwanie na zatwierdzenie na drugim urządzeniu...",
+      "qrExpired": "Ten kod QR wygasł. Wygeneruj nowy, aby spróbować ponownie.",
+      "approveTitle": "Zatwierdź logowanie",
+      "approveSubtitle": "Inne urządzenie chce zalogować się do Home Assistant na Twoje konto.",
+      "approveDevice": "Urządzenie",
+      "approveAddress": "Adres IP",
+      "approveWarning": "Zatwierdzaj tylko wtedy, gdy sam rozpocząłeś to logowanie na urządzeniu, które masz przed sobą. Zatwierdzenie loguje to urządzenie na Twoje konto.",
+      "btnApprove": "Zatwierdź moim kluczem dostępu",
+      "approved": "✓ Logowanie zatwierdzone. Możesz zamknąć tę stronę.",
+      "deviceExpired": "To żądanie logowania wygasło lub zostało już użyte. Zacznij od nowa na drugim urządzeniu."
     },
     "login": {
       "signing_in": "Logowanie…",
