@@ -20,7 +20,19 @@
       "failed": "Error",
       "unknown": "Error desconocido",
       "cancelled": "Autenticación cancelada.",
-      "error": "Error"
+      "error": "Error",
+      "btnOtherDevice": "Usar otro dispositivo (código QR)",
+      "qrScan": "Escanea este código con un teléfono que tenga tu passkey.",
+      "qrWaiting": "Esperando la aprobación en el otro dispositivo...",
+      "qrExpired": "Este código QR ha caducado. Genera uno nuevo para volver a intentarlo.",
+      "approveTitle": "Aprobar un inicio de sesión",
+      "approveSubtitle": "Otro dispositivo quiere iniciar sesión en Home Assistant con tu cuenta.",
+      "approveDevice": "Dispositivo",
+      "approveAddress": "Dirección IP",
+      "approveWarning": "Aprueba solo si iniciaste este inicio de sesión tú mismo, en un dispositivo que tienes delante. Al aprobar, ese dispositivo inicia sesión con tu cuenta.",
+      "btnApprove": "Aprobar con mi passkey",
+      "approved": "✓ Inicio de sesión aprobado. Puedes cerrar esta página.",
+      "deviceExpired": "Esta solicitud de inicio de sesión ha caducado o ya se usó. Vuelve a empezar en el otro dispositivo."
     },
     "login": {
       "signing_in": "Iniciando sesión…",

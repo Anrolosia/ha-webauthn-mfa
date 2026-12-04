@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+from dataclasses import dataclass
 import logging
 import secrets
+import time
 from typing import Any
 import weakref
 
@@ -19,6 +21,41 @@ from .const import PROVIDER_TYPE
 from .store import WebAuthnStore
 
 _LOGGER = logging.getLogger(__name__)
+
+# How long a device login QR code stays usable, in seconds.
+DEVICE_LOGIN_TTL = 180
+
+
+@dataclass
+class DeviceLogin:
+    """A sign-in on one device, waiting to be approved from another.
+
+    The device asking to sign in shows ``code`` as a QR code, and only it
+    knows ``poll_secret``. The approving device proves a passkey against
+    ``code`` but never receives the login token: that only goes to whoever
+    polls with ``poll_secret``, so scanning someone else's QR code cannot
+    hand their session to the scanner.
+    """
+
+    code: str
+    poll_secret: str
+    remote: str
+    user_agent: str
+    expires_at: float
+    # Set by WebAuthnChallengeView for the approving device.
+    challenge: bytes | None = None
+    # Set once the approving device has verified a passkey.
+    token: str | None = None
+
+    @property
+    def expired(self) -> bool:
+        """Return whether the code can no longer be approved."""
+        return time.monotonic() >= self.expires_at
+
+    @property
+    def expires_in(self) -> int:
+        """Return the seconds left before the code expires."""
+        return max(0, round(self.expires_at - time.monotonic()))
 
 
 class WebAuthnAuthProvider(AuthProvider):
@@ -67,6 +104,10 @@ class WebAuthnAuthProvider(AuthProvider):
         self._verified_flows: weakref.WeakValueDictionary[str, WebAuthnLoginFlow] = (
             weakref.WeakValueDictionary()
         )
+        # Pending device logins, mapped by QR code to the flow they sign in.
+        self._device_flows: weakref.WeakValueDictionary[str, WebAuthnLoginFlow] = (
+            weakref.WeakValueDictionary()
+        )
 
     @callback
     def async_register_login_flow(self, flow: WebAuthnLoginFlow) -> None:
@@ -108,6 +149,60 @@ class WebAuthnAuthProvider(AuthProvider):
             with contextlib.suppress(UnknownFlow):
                 self.hass.auth.login_flow.async_abort(flow.flow_id)
         return user
+
+    @callback
+    def async_start_device_login(
+        self, flow: WebAuthnLoginFlow, remote: str, user_agent: str
+    ) -> DeviceLogin:
+        """Start a device login on *flow*, replacing any earlier one."""
+        self.async_cancel_device_login(flow)
+        login = DeviceLogin(
+            code=secrets.token_urlsafe(16),
+            poll_secret=secrets.token_urlsafe(32),
+            remote=remote,
+            user_agent=user_agent,
+            expires_at=time.monotonic() + DEVICE_LOGIN_TTL,
+        )
+        flow.device_login = login
+        self._device_flows[login.code] = flow
+        return login
+
+    @callback
+    def async_cancel_device_login(self, flow: WebAuthnLoginFlow) -> None:
+        """Drop the device login on *flow*, so its QR code stops working."""
+        if flow.device_login is not None:
+            self._device_flows.pop(flow.device_login.code, None)
+            flow.device_login = None
+
+    @callback
+    def async_get_device_login(
+        self, code: str
+    ) -> tuple[WebAuthnLoginFlow, DeviceLogin] | None:
+        """Return the flow and device login a QR *code* can still approve."""
+        flow = self._device_flows.get(code)
+        login = flow.device_login if flow is not None else None
+        if login is None or login.code != code or login.token is not None:
+            return None
+        if login.expired:
+            return None
+        return flow, login
+
+    @callback
+    def async_approve_device_login(
+        self, flow: WebAuthnLoginFlow, login: DeviceLogin, user_id: str, username: str
+    ) -> bool:
+        """Sign *flow* in as the user who approved *login* (single use).
+
+        Returns False if the login was replaced, cancelled, already approved or
+        expired while the passkey was being verified.
+        """
+        if flow.device_login is not login or login.token is not None:
+            return False
+        if login.expired:
+            return False
+        self._device_flows.pop(login.code, None)
+        login.token = flow.async_set_verified(user_id, username)
+        return True
 
     # ── AuthProvider interface ────────────────────────────────────────────────
 
@@ -187,6 +282,9 @@ class WebAuthnLoginFlow(LoginFlow):
         # together with the only token that can redeem it.
         self._verified_user: dict[str, str] | None = None
         self._verified_token: str | None = None
+        # Set by WebAuthnDeviceStartView when this device asks another one to
+        # approve its sign-in.
+        self.device_login: DeviceLogin | None = None
 
     @callback
     def async_set_verified(self, user_id: str, username: str) -> str:

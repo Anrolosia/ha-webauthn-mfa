@@ -20,7 +20,19 @@
       "failed": "Mislukt",
       "unknown": "Onbekende fout",
       "cancelled": "Authenticatie geannuleerd.",
-      "error": "Fout"
+      "error": "Fout",
+      "btnOtherDevice": "Ander apparaat gebruiken (QR-code)",
+      "qrScan": "Scan deze code met een telefoon waarop je passkey staat.",
+      "qrWaiting": "Wachten op goedkeuring op het andere apparaat...",
+      "qrExpired": "Deze QR-code is verlopen. Maak een nieuwe om het opnieuw te proberen.",
+      "approveTitle": "Aanmelding goedkeuren",
+      "approveSubtitle": "Een ander apparaat wil zich met jouw account aanmelden bij Home Assistant.",
+      "approveDevice": "Apparaat",
+      "approveAddress": "IP-adres",
+      "approveWarning": "Keur alleen goed als je deze aanmelding zelf bent gestart, op een apparaat voor je. Goedkeuren meldt dat apparaat aan met jouw account.",
+      "btnApprove": "Goedkeuren met mijn passkey",
+      "approved": "✓ Aanmelding goedgekeurd. Je kunt deze pagina sluiten.",
+      "deviceExpired": "Dit aanmeldverzoek is verlopen of al gebruikt. Begin opnieuw op het andere apparaat."
     },
     "login": {
       "signing_in": "Bezig met inloggen…",

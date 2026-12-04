@@ -20,7 +20,19 @@
       "failed": "Fehlgeschlagen",
       "unknown": "Unbekannter Fehler",
       "cancelled": "Authentifizierung abgebrochen.",
-      "error": "Fehler"
+      "error": "Fehler",
+      "btnOtherDevice": "Anderes Gerät verwenden (QR-Code)",
+      "qrScan": "Scanne diesen Code mit einem Telefon, auf dem dein Passkey gespeichert ist.",
+      "qrWaiting": "Warte auf Bestätigung auf dem anderen Gerät...",
+      "qrExpired": "Dieser QR-Code ist abgelaufen. Erstelle einen neuen, um es erneut zu versuchen.",
+      "approveTitle": "Anmeldung bestätigen",
+      "approveSubtitle": "Ein anderes Gerät möchte sich mit deinem Konto bei Home Assistant anmelden.",
+      "approveDevice": "Gerät",
+      "approveAddress": "IP-Adresse",
+      "approveWarning": "Bestätige nur, wenn du diese Anmeldung selbst gestartet hast, auf einem Gerät vor dir. Eine Bestätigung meldet dieses Gerät mit deinem Konto an.",
+      "btnApprove": "Mit meinem Passkey bestätigen",
+      "approved": "✓ Anmeldung bestätigt. Du kannst diese Seite schließen.",
+      "deviceExpired": "Diese Anmeldeanfrage ist abgelaufen oder wurde bereits verwendet. Starte sie auf dem anderen Gerät neu."
     },
     "login": {
       "signing_in": "Anmeldung läuft…",

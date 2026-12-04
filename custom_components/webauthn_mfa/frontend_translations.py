@@ -41,8 +41,12 @@ def normalise_language(language: str | None) -> str:
 
 
 def js_literal(value: Any) -> str:
-    """Return *value* as a JS literal safe to inline inside a script tag."""
-    return json.dumps(value).replace("</", "<\\/")
+    """Return *value* as a JS literal safe to inline inside a script tag.
+
+    Every ``<`` is escaped, not only ``</``: a ``<!--`` could otherwise change
+    how the browser finds the end of the script.
+    """
+    return json.dumps(value).replace("<", "\\u003c")
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:

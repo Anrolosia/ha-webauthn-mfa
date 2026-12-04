@@ -59,6 +59,8 @@ from .http_views import (
     WebAuthnAuthenticateView,
     WebAuthnChallengeView,
     WebAuthnDeleteView,
+    WebAuthnDevicePollView,
+    WebAuthnDeviceStartView,
     WebAuthnListView,
     WebAuthnRegisterChallengeView,
     WebAuthnRegisterVerifyView,
@@ -244,9 +246,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # 4. Register HTTP API views.
     if external_origins:
         hass.http.register_view(WebAuthnWellKnownView(external_origins))
-    hass.http.register_view(WebAuthnAuthenticateView(rp_id))
+    hass.http.register_view(WebAuthnAuthenticateView(provider, rp_id))
     hass.http.register_view(WebAuthnChallengeView(provider, store, rp_id))
     hass.http.register_view(WebAuthnVerifyView(hass, provider, store, rp_id, origins))
+    hass.http.register_view(WebAuthnDeviceStartView(provider, origins))
+    hass.http.register_view(WebAuthnDevicePollView(provider))
     hass.http.register_view(WebAuthnRegisterChallengeView(store, rp_id, rp_name))
     hass.http.register_view(WebAuthnRegisterVerifyView(hass, store, rp_id, origins))
     hass.http.register_view(WebAuthnListView(store))
