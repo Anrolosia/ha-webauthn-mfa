@@ -157,6 +157,9 @@ class WebAuthnChallengeView(HomeAssistantView):
             flow = self._provider.async_get_login_flow(flow_id)
             if flow is None:
                 return self.json({"error": "unknown_flow"}, status_code=400)
+            # Signing in with a passkey here retires any QR code shown on
+            # this flow, so a late approval cannot replace this sign-in.
+            self._provider.async_cancel_device_login(flow)
             target = flow
         else:
             return self.json({"error": "flow_id required"}, status_code=400)
@@ -384,7 +387,9 @@ class WebAuthnDeviceStartView(HomeAssistantView):
             f"{origin}{WebAuthnAuthenticateView.url}?"
             f"{urlencode({'device_code': login.code})}"
         )
-        qr = segno.make(url, error="m").svg_inline(scale=5, light="#fff")
+        # omitsize leaves a viewBox only, so the page can scale the code down
+        # instead of clipping it.
+        qr = segno.make(url, error="m").svg_inline(omitsize=True, light="#fff")
         return self.json(
             {
                 "qr": qr,
@@ -400,8 +405,10 @@ class WebAuthnDevicePollView(HomeAssistantView):
     ``POST /api/webauthn_mfa/device/poll``
     Body: ``{"flow_id": "<id>", "poll_secret": "<secret>"}``
 
-    Answers ``pending``, ``expired``, or ``approved`` with the login token,
-    which is handed out once.
+    Answers ``pending``, ``expired``, or ``approved`` with the login token.
+    The token is repeated on every poll until it is redeemed, so a response
+    lost on a flaky connection can be fetched again; redeeming it is still
+    single use.
     """
 
     url = "/api/webauthn_mfa/device/poll"
@@ -429,9 +436,7 @@ class WebAuthnDevicePollView(HomeAssistantView):
             return self.json({"status": "expired"})
 
         if login.token is not None:
-            token = login.token
-            self._provider.async_cancel_device_login(flow)
-            return self.json({"status": "approved", "token": token})
+            return self.json({"status": "approved", "token": login.token})
 
         if login.expired:
             self._provider.async_cancel_device_login(flow)

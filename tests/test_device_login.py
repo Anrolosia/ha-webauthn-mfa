@@ -194,12 +194,14 @@ def test_approval_hands_token_to_requester_only(
 
     polled = _poll(hass, provider, start["poll_secret"])
     assert polled["status"] == "approved"
+    # A lost response can be fetched again, with the same token.
+    assert _poll(hass, provider, start["poll_secret"]) == polled
     assert provider.async_redeem_verified_token(polled["token"]) == {
         "user_id": "abc123",
         "username": "Ben",
     }
-    # Handed out once, and the code cannot be approved again.
-    assert _poll(hass, provider, start["poll_secret"]) == {"status": "expired"}
+    # Redeemed once only, and the code cannot be approved again.
+    assert provider.async_redeem_verified_token(polled["token"]) is None
     assert provider.async_get_device_login(code) is None
 
 
@@ -232,6 +234,36 @@ def test_expired_code(hass, provider, flow, start, mock_webauthn_store):
     assert _body(response) == {"error": "device_expired"}
     assert _poll(hass, provider, start["poll_secret"]) == {"status": "expired"}
     assert flow.device_login is None
+
+
+def test_passkey_challenge_retires_qr_code(
+    hass, provider, flow, start, mock_webauthn_store
+):
+    """Using a passkey on the flow itself makes its QR code unusable."""
+    code = flow.device_login.code
+    view = WebAuthnChallengeView(provider, mock_webauthn_store, RP_ID)
+
+    run(view.post(_request(hass, {"flow_id": "car-flow"})))
+
+    assert provider.async_get_device_login(code) is None
+    assert _poll(hass, provider, start["poll_secret"]) == {"status": "expired"}
+
+
+@pytest.mark.usefixtures("start")
+def test_no_approval_after_expiry_during_verification(provider, flow):
+    """A code that expires while its passkey is verified is not approved."""
+    login = flow.device_login
+    login.expires_at = 0
+
+    assert not provider.async_approve_device_login(flow, login, "abc123", "Ben")
+    assert login.token is None
+
+
+def test_qr_scales_instead_of_clipping(start):
+    """The QR SVG has a viewBox and no fixed size."""
+    svg_tag = start["qr"].split(">", 1)[0]
+    assert "viewBox" in svg_tag
+    assert "width=" not in svg_tag
 
 
 def test_js_literal_escapes_every_angle_bracket():

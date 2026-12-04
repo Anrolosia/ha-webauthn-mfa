@@ -193,10 +193,12 @@ class WebAuthnAuthProvider(AuthProvider):
     ) -> bool:
         """Sign *flow* in as the user who approved *login* (single use).
 
-        Returns False if the login was replaced, cancelled or already approved
-        while the passkey was being verified.
+        Returns False if the login was replaced, cancelled, already approved or
+        expired while the passkey was being verified.
         """
         if flow.device_login is not login or login.token is not None:
+            return False
+        if login.expired:
             return False
         self._device_flows.pop(login.code, None)
         login.token = flow.async_set_verified(user_id, username)
