@@ -249,6 +249,16 @@ def test_passkey_challenge_retires_qr_code(
     assert _poll(hass, provider, start["poll_secret"]) == {"status": "expired"}
 
 
+def test_qr_start_retires_passkey_attempt(hass, provider, flow):
+    """Showing a QR code voids a passkey challenge pending on the flow."""
+    flow.challenge = b"x" * 32
+    view = WebAuthnDeviceStartView(provider, [ORIGIN])
+
+    run(view.post(_request(hass, {"flow_id": "car-flow", "origin": ORIGIN})))
+
+    assert flow.challenge is None
+
+
 @pytest.mark.usefixtures("start")
 def test_no_approval_after_expiry_during_verification(provider, flow):
     """A code that expires while its passkey is verified is not approved."""

@@ -230,6 +230,8 @@
     function setLoading(loading) {
       const btn = document.getElementById("btn-auth");
       btn.disabled = loading;
+      // One sign-in attempt at a time: no QR code while a passkey is pending.
+      document.getElementById("btn-device").disabled = loading;
       btn.innerHTML = loading
         ? `<span class="spinner"></span>${T.verifying}`
         : (DEVICE_MODE ? T.btnApprove : T.btnAuth);
@@ -267,6 +269,7 @@
       const generation = pollGeneration;
       const btn = document.getElementById("btn-device");
       btn.disabled = true;
+      document.getElementById("btn-auth").disabled = true;
       try {
         const res = await fetch("/api/webauthn_mfa/device/start", {
           method: "POST",
@@ -290,6 +293,7 @@
         setStatus(`${T.error}: ${err.message}`, "error");
       } finally {
         btn.disabled = false;
+        document.getElementById("btn-auth").disabled = false;
       }
     }
 

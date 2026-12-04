@@ -378,6 +378,9 @@ class WebAuthnDeviceStartView(HomeAssistantView):
         if origin not in self._expected_origin:
             return self.json({"error": "invalid_origin"}, status_code=400)
 
+        # Retire any passkey attempt in progress on this flow, so its late
+        # verification cannot replace the sign-in approved from the phone.
+        flow.challenge = None
         login = self._provider.async_start_device_login(
             flow,
             request.remote or "",
