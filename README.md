@@ -20,6 +20,7 @@ This integration injects a WebAuthn auth provider into Home Assistant at startup
 - **Broad authenticator support** — works with Bitwarden, 1Password, YubiKey, Face ID, Touch ID, Windows Hello, and any FIDO2-compatible authenticator.
 - **Dedicated sidebar panel** — register, rename, and delete passkeys without leaving Home Assistant.
 - **Persistent sessions** — the "Stay signed in" option works correctly alongside the native HA Service Worker token flow.
+- **Sign in from another device**: on a browser that cannot reach a passkey itself (a car's browser, a wall tablet), scan a QR code with your phone and approve with its passkey.
 - **Cross-platform** — any modern browser (Chrome, Firefox, Safari, Edge) on desktop or mobile.
 - **Fully multilingual frontend** — the login overlay, the passkey prompt page, and the sidebar panel all follow the Home Assistant UI language (English, French, German, Spanish, Dutch).
 
@@ -121,6 +122,17 @@ The passkey is immediately available for login on all devices that share the sam
 
 ![Sign in with a passkey](docs/passkey_usage.gif)
 
+### Signing in from another device
+
+For a browser that has no access to your passkeys, like the Tesla browser or a wall tablet, approve the sign-in from a phone that holds one:
+
+1. On the device to sign in, click **Passkey / Security Key**, then **Use another device (QR code)**.
+2. Scan the QR code with your phone. It opens Home Assistant and shows which device is asking (browser and IP address).
+3. Check that it is the device in front of you, then approve with your passkey.
+4. The other device signs in on its own within a few seconds.
+
+The QR code expires after 3 minutes and works once. The phone never receives a session: only the device showing the QR code is signed in. Never approve a request you did not start yourself, since approving signs that device in as you.
+
 ### Managing passkeys
 
 From the **Passkeys** sidebar panel you can:
@@ -212,6 +224,8 @@ Note that the activate script lives under `Scripts/` rather than `bin/`. Without
 | Passkey works on one device but not another | Passkeys are tied to the authenticator. Use a sync-capable password manager (Bitwarden, 1Password) to share them across devices. |
 | Registration fails with "The object is in an invalid state" | This authenticator already holds a passkey for your account, usually one synced from another device through iCloud Keychain or a password manager. Delete the existing passkey from the Passkeys panel first, or register from a different authenticator. |
 | Registration is immediately cancelled inside the Home Assistant Companion App | The Companion App webview does not expose WebAuthn. Register and sign in from a regular browser instead. |
+| Scanning the QR code shows "This sign-in request has expired" | The code is valid for 3 minutes and only once. Generate a new one on the other device. |
+| The phone does not find a passkey when approving a QR sign-in | The QR code opens the same address the other device uses. The passkey must have been registered on that domain: use the same URL on both devices, not a local IP on one and a domain on the other. |
 | `make install` fails with `no matching distribution found` for `pytest-homeassistant-custom-component` | Your local Python is older than 3.14. See [Running tests](#running-tests). |
 
 ### Enabling debug logs
