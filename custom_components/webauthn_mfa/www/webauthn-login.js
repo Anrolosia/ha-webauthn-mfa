@@ -424,7 +424,9 @@
       for (const n of root.querySelectorAll?.("*") || []) {
         const text = n.textContent?.trim() || "";
         if (
-          (n.tagName === "HA-LIST-ITEM" || n.hasAttribute?.("mwc-list-item")) &&
+          // HA-LIST-ITEM before frontend 20261125, HA-LIST-ITEM-BUTTON since.
+          (n.tagName?.startsWith("HA-LIST-ITEM") ||
+            n.hasAttribute?.("mwc-list-item")) &&
           text.includes("Passkey")
         ) {
           return n;
