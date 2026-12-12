@@ -1,0 +1,59 @@
+{
+  "title": "WebAuthn / sarbide-gako bidezko autentifikazioa",
+  "config": {
+    "step": {
+      "user": {
+        "title": "WebAuthn / sarbide-gako bidezko autentifikazioaren konfigurazioa",
+        "description": "Konfiguratu Home Assistant-erako sarbide-gako bidezko autentifikazioa (WebAuthn / FIDO2).\n\nBi balioek bat etorri behar dute Home Assistant-era sartzeko erabiltzen duzun helbidearekin; bestela, sarbide-gakoarekin erregistratzeak edo saioa hasteak huts egingo du nabigatzailean, errore-mezu baliagarririk gabe.",
+        "data": {
+          "rp_id": "Relying Party IDa",
+          "rp_name": "Relying Party izena",
+          "expected_origin": "Espero den jatorria"
+        },
+        "data_description": {
+          "rp_id": "Zure Home Assistant instantziaren domeinu-izena, eskemarik eta atakarik gabe. Erabili `homeassistant.local` edo `ha.example.com`.",
+          "rp_name": "Sarbide-gakoen eskaeretan erakusten den izen irakurgarri bat; adibidez, `Home Assistant`.",
+          "expected_origin": "Erabiltzaileek Home Assistant-era sartzeko erabiltzen dituzten URL osoak. Idatzi URL bakoitza lerro berri batean, eskema eta ataka (estandarra ez bada) barne."
+        }
+      }
+    },
+    "error": {
+      "invalid_rp_id": "RP IDak domeinu-izen soila izan behar du, eskemarik eta atakarik gabe.",
+      "invalid_origin": "Espero den jatorriak `https://` edo `http://` aurrizkiarekin hasi behar du, eta ostalari-izen bat izan behar du.",
+      "origin_mismatch": "Espero diren jatorrietako batek, gutxienez, RP IDarekin bat etorri behar du edo haren azpidomeinua izan behar du.",
+      "related_origin_rp_mismatch": "Hainbat jatorri konfiguratzen badituzu, gutxienez jatorri baten ostalariak RP IDarekin zehatz-mehatz bat etorri behar du.",
+      "too_many_origins": "Ezin dira RP IDtik kanpoko 5 jatorri baino gehiago konfiguratu.",
+      "related_origin_must_be_https": "Domeinu desberdinetako jatorri erlazionatuek HTTPS erabili behar dute."
+    },
+    "abort": {
+      "already_configured": "WebAuthn / sarbide-gako bidezko autentifikazioa konfiguratuta dago jada.",
+      "invalid_yaml": "`configuration.yaml` fitxategiko `webauthn_mfa` blokea ez da baliozkoa, eta ezin izan da inportatu. Zuzendu, edo kendu eta konfiguratu integrazioa interfazetik."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WebAuthn / sarbide-gakoen ezarpenak",
+        "description": "Eguneratu sarbide-gakoak erregistratzeko eta haiekin saioa hasteko erabiltzen diren domeinu-ezarpenak.\n\nHome Assistant berrabiarazi behar da balio berriek eragina izan dezaten.\n\nRP IDa aldatzen baduzu, instantzia honetan erregistratutako sarbide-gako guztiak baliogabetuko dira. Kriptografikoki lotuta daude domeinu zaharrari, eta berriro erregistratu beharko dira.",
+        "data": {
+          "rp_id": "Relying Party IDa",
+          "rp_name": "Relying Party izena",
+          "expected_origin": "Espero den jatorria"
+        },
+        "data_description": {
+          "rp_id": "Zure Home Assistant instantziaren domeinu-izena, eskemarik eta atakarik gabe. Erabili `homeassistant.local` edo `ha.example.com`.",
+          "rp_name": "Sarbide-gakoen eskaeretan erakusten den izen irakurgarri bat; adibidez, `Home Assistant`.",
+          "expected_origin": "Erabiltzaileek Home Assistant-era sartzeko erabiltzen dituzten URL osoak. Idatzi URL bakoitza lerro berri batean, eskema eta ataka (estandarra ez bada) barne."
+        }
+      }
+    },
+    "error": {
+      "invalid_rp_id": "RP IDak domeinu-izen soila izan behar du, eskemarik eta atakarik gabe.",
+      "invalid_origin": "Espero den jatorriak `https://` edo `http://` aurrizkiarekin hasi behar du, eta ostalari-izen bat izan behar du.",
+      "origin_mismatch": "Espero diren jatorrietako batek, gutxienez, RP IDarekin bat etorri behar du edo haren azpidomeinua izan behar du.",
+      "related_origin_rp_mismatch": "Hainbat jatorri konfiguratzen badituzu, gutxienez jatorri baten ostalariak RP IDarekin zehatz-mehatz bat etorri behar du.",
+      "too_many_origins": "Ezin dira RP IDtik kanpoko 5 jatorri baino gehiago konfiguratu.",
+      "related_origin_must_be_https": "Domeinu desberdinetako jatorri erlazionatuek HTTPS erabili behar dute."
+    }
+  }
+}
