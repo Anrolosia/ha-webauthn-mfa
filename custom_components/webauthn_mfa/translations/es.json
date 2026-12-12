@@ -1,0 +1,59 @@
+{
+  "title": "Autenticación con WebAuthn / passkey",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configuración de la autenticación con WebAuthn / passkey",
+        "description": "Configura la autenticación con passkey (WebAuthn / FIDO2) para Home Assistant.\n\nAmbos valores deben coincidir con la dirección que usas para acceder a Home Assistant; de lo contrario, el registro o el inicio de sesión con passkey fallará en el navegador sin mostrar ningún error útil.",
+        "data": {
+          "rp_id": "ID del Relying Party",
+          "rp_name": "Nombre del Relying Party",
+          "expected_origin": "Origen esperado"
+        },
+        "data_description": {
+          "rp_id": "El nombre de dominio de tu instancia de Home Assistant, sin esquema ni puerto. Usa `homeassistant.local` o `ha.example.com`.",
+          "rp_name": "Un nombre legible que se muestra en las solicitudes de passkey, como `Home Assistant`.",
+          "expected_origin": "Las URL completas que usan los usuarios para acceder a Home Assistant. Introduce cada URL en una línea distinta, incluido el esquema y el puerto si no es el estándar."
+        }
+      }
+    },
+    "error": {
+      "invalid_rp_id": "El ID de RP debe ser un nombre de dominio simple, sin esquema ni puerto.",
+      "invalid_origin": "El origen esperado debe empezar por `https://` o `http://` y contener un nombre de host.",
+      "origin_mismatch": "Al menos un origen esperado debe coincidir con el ID de RP o ser un subdominio suyo.",
+      "related_origin_rp_mismatch": "Si configuras varios orígenes, el host de al menos uno de ellos debe coincidir exactamente con el ID de RP.",
+      "too_many_origins": "No se pueden configurar más de 5 orígenes externos fuera del ID de RP.",
+      "related_origin_must_be_https": "Los orígenes relacionados en dominios distintos deben usar HTTPS."
+    },
+    "abort": {
+      "already_configured": "La autenticación con WebAuthn / passkey ya está configurada.",
+      "invalid_yaml": "El bloque `webauthn_mfa` de `configuration.yaml` no es válido y no se ha podido importar. Corrígelo, o elimínalo y configura la integración desde la interfaz."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ajustes de WebAuthn / passkey",
+        "description": "Actualiza los ajustes de dominio que se usan para registrar passkeys e iniciar sesión con ellas.\n\nHay que reiniciar Home Assistant para que se apliquen los nuevos valores.\n\nSi cambias el ID de RP, todas las passkeys ya registradas en esta instancia dejarán de ser válidas. Están vinculadas criptográficamente al dominio anterior y habrá que registrarlas de nuevo.",
+        "data": {
+          "rp_id": "ID del Relying Party",
+          "rp_name": "Nombre del Relying Party",
+          "expected_origin": "Origen esperado"
+        },
+        "data_description": {
+          "rp_id": "El nombre de dominio de tu instancia de Home Assistant, sin esquema ni puerto. Usa `homeassistant.local` o `ha.example.com`.",
+          "rp_name": "Un nombre legible que se muestra en las solicitudes de passkey, como `Home Assistant`.",
+          "expected_origin": "Las URL completas que usan los usuarios para acceder a Home Assistant. Introduce cada URL en una línea distinta, incluido el esquema y el puerto si no es el estándar."
+        }
+      }
+    },
+    "error": {
+      "invalid_rp_id": "El ID de RP debe ser un nombre de dominio simple, sin esquema ni puerto.",
+      "invalid_origin": "El origen esperado debe empezar por `https://` o `http://` y contener un nombre de host.",
+      "origin_mismatch": "Al menos un origen esperado debe coincidir con el ID de RP o ser un subdominio suyo.",
+      "related_origin_rp_mismatch": "Si configuras varios orígenes, el host de al menos uno de ellos debe coincidir exactamente con el ID de RP.",
+      "too_many_origins": "No se pueden configurar más de 5 orígenes externos fuera del ID de RP.",
+      "related_origin_must_be_https": "Los orígenes relacionados en dominios distintos deben usar HTTPS."
+    }
+  }
+}
