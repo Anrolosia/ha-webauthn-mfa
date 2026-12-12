@@ -22,7 +22,7 @@ This integration injects a WebAuthn auth provider into Home Assistant at startup
 - **Persistent sessions** — the "Stay signed in" option works correctly alongside the native HA Service Worker token flow.
 - **Sign in from another device**: on a browser that cannot reach a passkey itself (a car's browser, a wall tablet), scan a QR code with your phone and approve with its passkey.
 - **Cross-platform** — any modern browser (Chrome, Firefox, Safari, Edge) on desktop or mobile.
-- **Fully multilingual frontend** — the login overlay, the passkey prompt page, and the sidebar panel all follow the Home Assistant UI language (English, French, German, Spanish, Dutch, Basque).
+- **Fully multilingual frontend** — the login overlay, the passkey prompt page, and the sidebar panel all follow the Home Assistant UI language (English, French, German, Spanish, Dutch, Polish, Basque).
 
 ## Requirements
 
