@@ -1,0 +1,59 @@
+{
+  "title": "Autenticação WebAuthn / chave de acesso",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configuração da autenticação WebAuthn / chave de acesso",
+        "description": "Configura a autenticação por chave de acesso (WebAuthn / FIDO2) para o Home Assistant.\n\nOs dois valores têm de corresponder ao endereço que usas para aceder ao Home Assistant; caso contrário, a cerimónia da chave de acesso falha no navegador sem nenhum erro útil.",
+        "data": {
+          "rp_id": "ID da entidade confiadora (RP ID)",
+          "rp_name": "Nome da entidade confiadora",
+          "expected_origin": "Origem esperada"
+        },
+        "data_description": {
+          "rp_id": "O nome de domínio da tua instância do Home Assistant, sem esquema nem porta. Usa `homeassistant.local` ou `ha.example.com`.",
+          "rp_name": "Um nome legível mostrado nos pedidos de chave de acesso, como `Home Assistant`.",
+          "expected_origin": "O(s) URL(s) completo(s) que os utilizadores usam para aceder ao Home Assistant. Introduz cada URL numa linha nova, incluindo o esquema e a porta, se não for a padrão."
+        }
+      }
+    },
+    "error": {
+      "invalid_rp_id": "O RP ID tem de ser um nome de domínio simples, sem esquema nem porta.",
+      "invalid_origin": "A origem esperada tem de começar por `https://` ou `http://` e conter um nome de anfitrião.",
+      "origin_mismatch": "Pelo menos uma origem esperada tem de corresponder ao RP ID ou ser um subdomínio dele.",
+      "related_origin_rp_mismatch": "Ao configurar várias origens, pelo menos um anfitrião de origem tem de corresponder exatamente ao RP ID.",
+      "too_many_origins": "Não é possível configurar mais de 5 origens externas fora do RP ID.",
+      "related_origin_must_be_https": "As origens relacionadas em domínios diferentes têm de usar HTTPS."
+    },
+    "abort": {
+      "already_configured": "A autenticação WebAuthn / chave de acesso já está configurada.",
+      "invalid_yaml": "O bloco `webauthn_mfa` em `configuration.yaml` não é válido e não pôde ser importado. Corrige-o, ou remove-o e configura a integração a partir da interface."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Definições de WebAuthn / chave de acesso",
+        "description": "Atualiza as definições de domínio usadas nas cerimónias das chaves de acesso.\n\nO Home Assistant tem de ser reiniciado para os novos valores terem efeito.\n\nAlterar o RP ID invalida todas as chaves de acesso já registadas nesta instância. Estão ligadas criptograficamente ao domínio antigo e vão ter de ser registadas novamente.",
+        "data": {
+          "rp_id": "ID da entidade confiadora (RP ID)",
+          "rp_name": "Nome da entidade confiadora",
+          "expected_origin": "Origem esperada"
+        },
+        "data_description": {
+          "rp_id": "O nome de domínio da tua instância do Home Assistant, sem esquema nem porta. Usa `homeassistant.local` ou `ha.example.com`.",
+          "rp_name": "Um nome legível mostrado nos pedidos de chave de acesso, como `Home Assistant`.",
+          "expected_origin": "O(s) URL(s) completo(s) que os utilizadores usam para aceder ao Home Assistant. Introduz cada URL numa linha nova, incluindo o esquema e a porta, se não for a padrão."
+        }
+      }
+    },
+    "error": {
+      "invalid_rp_id": "O RP ID tem de ser um nome de domínio simples, sem esquema nem porta.",
+      "invalid_origin": "A origem esperada tem de começar por `https://` ou `http://` e conter um nome de anfitrião.",
+      "origin_mismatch": "Pelo menos uma origem esperada tem de corresponder ao RP ID ou ser um subdomínio dele.",
+      "related_origin_rp_mismatch": "Ao configurar várias origens, pelo menos um anfitrião de origem tem de corresponder exatamente ao RP ID.",
+      "too_many_origins": "Não é possível configurar mais de 5 origens externas fora do RP ID.",
+      "related_origin_must_be_https": "As origens relacionadas em domínios diferentes têm de usar HTTPS."
+    }
+  }
+}
